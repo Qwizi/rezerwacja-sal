@@ -1,0 +1,269 @@
+{% extends "base.html" %}
+{% block content %}
+<h2 class="text-2xl font-semibold mb-4">Twoje rezerwacje</h2>
+
+{% if reservations %}
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
+
+    {% for r in reservations %}
+    <div class="card bg-base-100 shadow-xl">
+        <div class="card-body">
+
+            <h3 class="card-title text-xl">{{ r.room.name }}</h3>
+
+            <p class="opacity-80">
+                {{ r.date }}<br>
+                {{ r.time_from }} – {{ r.time_to }}
+            </p>
+
+            {% if r.status == "ACTIVE" %}
+                <span class="badge badge-success">Aktywna</span>
+            {% else %}
+                <span class="badge badge-error">Anulowana</span>
+            {% endif %}
+
+            <div class="card-actions justify-end mt-4">
+                {% if r.status == "ACTIVE" %}
+                <a href="/reservations/{{ r.id }}/cancel/" class="btn btn-sm btn-error">
+                    Anuluj
+                </a>
+                {% endif %}
+            </div>
+
+        </div>
+    </div>
+    {% endfor %}
+
+</div>
+{% else %}
+<div class="text-center opacity-60 mb-12">
+    Brak rezerwacji.
+</div>
+{% endif %}
+
+
+<h2 class="text-2xl font-semibold mb-4">Dostępne sale do rezerwacji</h2>
+
+<form method="GET" class="mb-8 grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+
+    <!-- Data -->
+    <div class="form-control">
+        <label class="label"><span class="label-text">Data</span></label>
+
+        <input 
+            type="text"
+            id="filter-datepicker"
+            name="date"
+            class="input input-bordered bg-base-100 h-12"
+            autocomplete="off"
+            placeholder="Wybierz datę"
+            required
+            value="{{ selected_date|date:'Y-m-d' }}"
+        >
+    </div>
+
+    <!-- Godzina od -->
+    <div class="form-control">
+        <label class="label"><span class="label-text">Godzina od</span></label>
+        <select name="time_from" class="select select-bordered w-full h-12" required>
+            {% for t in hours %}
+                <option value="{{ t }}" {% if selected_time_from == t %}selected{% endif %}>{{ t }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <!-- Godzina do -->
+    <div class="form-control">
+        <label class="label"><span class="label-text">Godzina do</span></label>
+        <select name="time_to" class="select select-bordered w-full h-12" required>
+            {% for t in hours %}
+                <option value="{{ t }}" {% if selected_time_to == t %}selected{% endif %}>{{ t }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="form-control">
+        <button class="btn btn-primary w-full md:w-auto h-12">Filtruj</button>
+    </div>
+
+</form>
+
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 items-start">
+
+{% for item in rooms_with_availability %}
+    <div class="card bg-base-100 shadow-xl hover:shadow-2xl transition self-start">
+
+        <div class="card-body">
+            <h3 class="card-title text-xl font-semibold ">{{ item.room.name }}</h3>
+
+            <!-- Collapse -->
+            <div class="collapse collapse-arrow bg-base-200 mt-3">
+                <input type="checkbox" />
+
+                <div class="collapse-title text-lg font-medium">
+                    Wybierz termin rezerwacji
+                </div>
+
+                <div class="collapse-content">
+
+                    <form method="POST" action="/reservations/new/" class="space-y-4 mt-3">
+                        {% csrf_token %}
+                        <input type="hidden" name="room" value="{{ item.room.id }}">
+
+                        <!-- Data -->
+                        <div class="form-control">
+                            <label class="label"><span class="label-text">Data</span></label>
+
+                            <input 
+                                type="text"
+                                id="datepicker-room-{{ item.room.id }}"
+                                name="date"
+                                class="input input-bordered w-full datepicker-field"
+                                placeholder="Wybierz datę"
+                                autocomplete="off"
+                                data-room-id="{{ item.room.id }}"
+                                required
+                            >
+                        </div>
+
+                        <!-- Godziny -->
+                        <div class="grid grid-cols-2 gap-4">
+
+                            <div class="form-control">
+                                <label class="label"><span class="label-text">Godzina od</span></label>
+                                <select name="time_from" id="time-from-{{ item.room.id }}" class="select select-bordered w-full" required>
+                                    <option disabled selected>Wybierz</option>
+                                    {% for t in hours %}
+                                        <option value="{{ t }}">{{ t }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="form-control">
+                                <label class="label"><span class="label-text">Godzina do</span></label>
+                                <select name="time_to" id="time-to-{{ item.room.id }}" class="select select-bordered w-full" required>
+                                    <option disabled selected>Wybierz</option>
+                                    {% for t in hours %}
+                                        <option value="{{ t }}">{{ t }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                        </div>
+
+                        <button class="btn btn-primary w-full">Zarezerwuj</button>
+                    </form>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+{% endfor %}
+
+</div>
+
+
+<!-- ============================================ -->
+<!--                PIKADAY INIT                   -->
+<!-- ============================================ -->
+
+<script>
+// Dane rezerwacji dla każdej sali
+const roomReservations = {
+    {% for item in rooms_with_availability %}
+    {{ item.room.id }}: [
+        {% for r in item.reservations %}
+        {
+            date: "{{ r.date|date:'Y-m-d' }}",
+            time_from: "{{ r.time_from|time:'H:i' }}",
+            time_to: "{{ r.time_to|time:'H:i' }}"
+        },
+        {% endfor %}
+    ],
+    {% endfor %}
+};
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    /* FILTER CALENDAR */
+    new Pikaday({
+        field: document.getElementById('filter-datepicker'),
+        format: 'YYYY-MM-DD',
+        toString(date, format) {
+            const day = ('0' + date.getDate()).slice(-2);
+            const month = ('0' + (date.getMonth() + 1)).slice(-2);
+            const year = date.getFullYear();
+            return `${year}-${month}-${day}`;
+        },
+        minDate: new Date(),
+        disableDayFn: function(date) {
+            // Blokuj sobotę (6) i niedzielę (0)
+            const day = date.getDay();
+            return day === 0 || day === 6;
+        }
+    });
+
+    /* CALENDARS PER ROOM */
+    {% for item in rooms_with_availability %}
+    new Pikaday({
+        field: document.getElementById('datepicker-room-{{ item.room.id }}'),
+        format: 'YYYY-MM-DD',
+        toString(date, format) {
+            const day = ('0' + date.getDate()).slice(-2);
+            const month = ('0' + (date.getMonth() + 1)).slice(-2);
+            const year = date.getFullYear();
+            return `${year}-${month}-${day}`;
+        },
+        minDate: new Date(),
+        disableDayFn: function(date) {
+            // Blokuj sobotę (6) i niedzielę (0)
+            const day = date.getDay();
+            return day === 0 || day === 6;
+        },
+
+        onSelect: function(date) {
+            updateAvailableHours({{ item.room.id }}, date);
+        }
+    });
+    {% endfor %}
+
+    // Funkcja do aktualizacji dostępnych godzin
+    function updateAvailableHours(roomId, selectedDate) {
+        const dateStr = selectedDate.toISOString().split('T')[0];
+        const reservations = roomReservations[roomId];
+        
+        // Znajdź rezerwacje dla wybranej daty
+        const dayReservations = reservations.filter(r => r.date === dateStr);
+        
+        // Pobierz selecty godzin
+        const timeFromSelect = document.getElementById(`time-from-${roomId}`);
+        const timeToSelect = document.getElementById(`time-to-${roomId}`);
+        
+        // Resetuj wszystkie opcje
+        Array.from(timeFromSelect.options).forEach(opt => {
+            if (opt.value) opt.disabled = false;
+        });
+        Array.from(timeToSelect.options).forEach(opt => {
+            if (opt.value) opt.disabled = false;
+        });
+        
+        // Zablokuj zajęte godziny
+        dayReservations.forEach(res => {
+            Array.from(timeFromSelect.options).forEach(opt => {
+                if (opt.value && opt.value >= res.time_from && opt.value < res.time_to) {
+                    opt.disabled = true;
+                }
+            });
+            Array.from(timeToSelect.options).forEach(opt => {
+                if (opt.value && opt.value > res.time_from && opt.value <= res.time_to) {
+                    opt.disabled = true;
+                }
+            });
+        });
+    }
+
+});
+</script>
+
+{% endblock %}
