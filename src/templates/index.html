@@ -13,7 +13,7 @@
 
             <p class="opacity-80">
                 {{ r.date }}<br>
-                {{ r.time_from }} – {{ r.time_to }}
+                {{ r.time_from|time:"H:i" }} – {{ r.time_to|time:"H:i" }}
             </p>
 
             {% if r.status == "ACTIVE" %}
